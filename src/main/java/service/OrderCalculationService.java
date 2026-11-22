@@ -4,45 +4,61 @@ import adapter.OrderSource;
 import discount.DiscountStrategy;
 import model.Order;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 public class OrderCalculationService {
-    private final DiscountStrategy discountStrategy;
-    private final double pricePerKg;
+    private static final int MONEY_SCALE = 2;
 
-    public OrderCalculationService(DiscountStrategy discountStrategy, double pricePerKg) {
-        if (pricePerKg < 0) {
-            throw new IllegalArgumentException("Цена за кг не может быть отрицательной");
+    private final DiscountStrategy discountStrategy;
+    private final BigDecimal pricePerKg;
+
+    public OrderCalculationService(DiscountStrategy discountStrategy, BigDecimal pricePerKg) {
+        this.discountStrategy = Objects.requireNonNull(discountStrategy, "Стратегия скидок не может быть null");
+        this.pricePerKg = Objects.requireNonNull(pricePerKg, "Цена за кг не может быть null");
+
+        if (pricePerKg.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("Цена за кг не может быть отрицательной: " + pricePerKg);
         }
-        this.discountStrategy = discountStrategy;
-        this.pricePerKg = pricePerKg;
     }
 
-    public Map<String, Double> calculateCompanyTotals(List<OrderSource> sources) {
+    public Map<String, BigDecimal> calculateCompanyTotals(List<OrderSource> sources) {
+        Objects.requireNonNull(sources, "Список источников заказов не может быть null");
+
         List<Order> sortedOrders = sources.stream()
+                .peek(source -> Objects.requireNonNull(
+                        source, "Источник заказов в списке не может быть null"))
                 .flatMap(source -> source.loadAll().stream())
                 .sorted(Comparator.comparing(Order::orderTime))
                 .toList();
 
-        Map<String, Double> normalizedTotals = new LinkedHashMap<>();
+        Map<String, BigDecimal> normalizedTotals = new LinkedHashMap<>();
         Map<String, String> originalNames = new HashMap<>();
 
         for (int i = 0; i < sortedOrders.size(); i++) {
             Order order = sortedOrders.get(i);
-            String key = order.companyName().trim().toLowerCase();
-            originalNames.putIfAbsent(key, order.companyName().trim());
+            String key = order.companyName().toLowerCase();
+            originalNames.putIfAbsent(key, order.companyName());
 
-            double discountFraction = discountStrategy.getDiscountFraction(i);
-            double orderCost = order.weightKg() * pricePerKg * (1.0 - discountFraction);
+            BigDecimal discountFraction = discountStrategy.getDiscountFraction(i);
+            BigDecimal multiplier = BigDecimal.ONE.subtract(discountFraction);
+            BigDecimal weight = BigDecimal.valueOf(order.weightKg());
 
-            normalizedTotals.merge(key, orderCost, Double::sum);
+            BigDecimal orderCost = weight
+                    .multiply(pricePerKg)
+                    .multiply(multiplier)
+                    .setScale(MONEY_SCALE, RoundingMode.HALF_UP);
+
+            normalizedTotals.merge(key, orderCost, BigDecimal::add);
         }
 
-        Map<String, Double> result = new LinkedHashMap<>();
+        Map<String, BigDecimal> result = new LinkedHashMap<>();
         normalizedTotals.forEach((key, total) -> result.put(originalNames.get(key), total));
         return result;
     }

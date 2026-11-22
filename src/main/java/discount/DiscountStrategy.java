@@ -1,5 +1,7 @@
 package discount;
 
+import java.math.BigDecimal;
+
 public interface DiscountStrategy {
-    double getDiscountFraction(int orderIndex);
+    BigDecimal getDiscountFraction(int orderIndex);
 }

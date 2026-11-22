@@ -1,13 +1,14 @@
 package writer;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-public class FileReportWriter implements ReportWriter<String, Double> {
+public class FileReportWriter implements ReportWriter<String, BigDecimal> {
     private final Path outputPath;
 
     public FileReportWriter(Path outputPath) {
@@ -15,7 +16,7 @@ public class FileReportWriter implements ReportWriter<String, Double> {
     }
 
     @Override
-    public void write(Map<String, Double> companyTotals) {
+    public void write(Map<String, BigDecimal> companyTotals) {
         List<String> lines = companyTotals.entrySet().stream()
                 .map(entry -> String.format(Locale.US, "%s - %.2f",
                         entry.getKey(), entry.getValue()))

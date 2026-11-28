@@ -1,5 +1,7 @@
-import adapter.DelimitedFileOrderAdapter;
+import adapter.FileOrderSource;
+import adapter.HashLineParser;
 import adapter.OrderSource;
+import adapter.PipeLineParser;
 import discount.DiscountStrategy;
 import discount.SequentialDiscountStrategy;
 import service.OrderCalculationService;
@@ -18,9 +20,8 @@ public class Main {
         BigDecimal pricePerKg = new BigDecimal("10");
 
         List<OrderSource> sources = List.of(
-                DelimitedFileOrderAdapter.forPipeFile(Path.of("discount_day.txt")),
-                DelimitedFileOrderAdapter.forHashFile(Path.of("discount_day_without_ext"))
-        );
+                new FileOrderSource(Path.of("discount_day.txt"), new PipeLineParser()),
+                new FileOrderSource(Path.of("discount_day_without_ext"), new HashLineParser())     );
 
         DiscountStrategy discountStrategy = new SequentialDiscountStrategy(initialDiscountPercent, stepPercent);
         OrderCalculationService service = new OrderCalculationService(discountStrategy, pricePerKg);

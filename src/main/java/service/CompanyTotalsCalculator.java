@@ -1,25 +1,19 @@
 package service;
 
-import adapter.OrderSource;
 import discount.DiscountStrategy;
 import model.Order;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 
-public class OrderCalculationService {
+public class CompanyTotalsCalculator {
     private static final int MONEY_SCALE = 2;
 
     private final DiscountStrategy discountStrategy;
     private final BigDecimal pricePerKg;
 
-    public OrderCalculationService(DiscountStrategy discountStrategy, BigDecimal pricePerKg) {
+    public CompanyTotalsCalculator(DiscountStrategy discountStrategy, BigDecimal pricePerKg) {
         this.discountStrategy = Objects.requireNonNull(discountStrategy, "Стратегия скидок не может быть null");
         this.pricePerKg = Objects.requireNonNull(pricePerKg, "Цена за кг не может быть null");
 
@@ -28,21 +22,14 @@ public class OrderCalculationService {
         }
     }
 
-    public Map<String, BigDecimal> calculateCompanyTotals(List<OrderSource> sources) {
-        Objects.requireNonNull(sources, "Список источников заказов не может быть null");
-
-        List<Order> sortedOrders = sources.stream()
-                .peek(source -> Objects.requireNonNull(
-                        source, "Источник заказов в списке не может быть null"))
-                .flatMap(source -> source.loadAll().stream())
-                .sorted(Comparator.comparing(Order::orderTime))
-                .toList();
+    public Map<String, BigDecimal> calculate(List<Order> sortedOrders) {
+        Objects.requireNonNull(sortedOrders, "Список заказов не может быть null");
 
         Map<String, BigDecimal> normalizedTotals = new LinkedHashMap<>();
         Map<String, String> originalNames = new HashMap<>();
 
         for (int i = 0; i < sortedOrders.size(); i++) {
-            Order order = sortedOrders.get(i);
+            Order order = Objects.requireNonNull(sortedOrders.get(i), "Заказ в списке не может быть null");
             String key = order.companyName().toLowerCase();
             originalNames.putIfAbsent(key, order.companyName());
 

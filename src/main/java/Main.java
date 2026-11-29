@@ -4,7 +4,9 @@ import adapter.OrderSource;
 import adapter.PipeLineParser;
 import discount.DiscountStrategy;
 import discount.SequentialDiscountStrategy;
-import service.OrderCalculationService;
+import model.Order;
+import service.CompanyTotalsCalculator;
+import service.OrderLoader;
 import writer.FileReportWriter;
 import writer.ReportWriter;
 
@@ -23,10 +25,12 @@ public class Main {
                 new FileOrderSource(Path.of("discount_day.txt"), new PipeLineParser()),
                 new FileOrderSource(Path.of("discount_day_without_ext"), new HashLineParser())     );
 
-        DiscountStrategy discountStrategy = new SequentialDiscountStrategy(initialDiscountPercent, stepPercent);
-        OrderCalculationService service = new OrderCalculationService(discountStrategy, pricePerKg);
+        OrderLoader orderLoader = new OrderLoader();
+        List<Order> sortedOrders = orderLoader.loadSortedOrders(sources);
 
-        Map<String, BigDecimal> companyTotals = service.calculateCompanyTotals(sources);
+        DiscountStrategy discountStrategy = new SequentialDiscountStrategy(initialDiscountPercent, stepPercent);
+        CompanyTotalsCalculator calculator = new CompanyTotalsCalculator(discountStrategy, pricePerKg);
+        Map<String, BigDecimal> companyTotals = calculator.calculate(sortedOrders);
 
         Path outputFile = Path.of("file.txt");
         ReportWriter<String, BigDecimal> writer = new FileReportWriter(outputFile);
